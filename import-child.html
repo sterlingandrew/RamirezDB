@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import · RamirezDB</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<header id="shell-header"></header>
+<main class="page">
+  <nav class="tabs" aria-label="What to import">
+    <a href="import.html">Samples</a>
+    <a href="import-child.html?kind=readings" data-kind="readings">Age readings</a>
+    <a href="import-child.html?kind=extras" data-kind="extras">Extra samples</a>
+  </nav>
+  <h1 id="title">Import</h1>
+
+  <section class="card">
+    <p class="lede" id="intro"></p>
+    <ol class="hint" id="steps"></ol>
+
+    <div class="field">
+      <label for="file">CSV file</label>
+      <input class="input" id="file" type="file" accept=".csv,text/csv">
+    </div>
+    <div class="field" id="update-field" hidden>
+      <label class="check">
+        <input type="checkbox" id="update-existing">
+        Update existing readings
+      </label>
+      <p class="hint">
+        Off: a reader who already has a reading for that sample is an error. On: their
+        rings and annulus are overwritten with the file's values.
+      </p>
+    </div>
+
+    <div class="error" id="fatal" role="alert" hidden></div>
+    <p class="hint" id="summary"></p>
+    <p class="status" id="status" role="status"></p>
+    <p class="result" id="result" role="status" hidden></p>
+
+    <div class="row">
+      <button class="btn btn-secondary" id="dry-run" type="button" disabled>Dry run</button>
+      <button class="btn btn-primary" id="commit" type="button" disabled>Import</button>
+    </div>
+  </section>
+
+  <section class="card" id="errors-section" hidden>
+    <h2 id="errors-heading">Problems</h2>
+    <ul class="problems" id="errors"></ul>
+  </section>
+
+  <section class="card" id="preview-section" hidden>
+    <h2>Preview</h2>
+    <p class="hint" id="preview-note"></p>
+    <div class="table-wrap">
+      <table class="table" id="preview"><thead></thead><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+<script type="module" src="js/pages/import-child.js"></script>
+</body>
+</html>

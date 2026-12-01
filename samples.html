@@ -8,12 +8,12 @@
 </head>
 <body>
 <header id="shell-header"></header>
-<main class="page">
+<main class="page page-wide">
   <h1>Samples</h1>
 
   <form id="filters" class="filters card">
     <div class="field">
-      <label for="q">STSSN</label>
+      <label for="q">STSSN or alternate ID</label>
       <input class="input" id="q" name="q" type="search" placeholder="Search">
     </div>
     <div class="field">
@@ -29,12 +29,20 @@
       </select>
     </div>
     <div class="field">
-      <label for="image">Consensus image</label>
-      <select class="input" id="image" name="image">
+      <label for="sex">Sex</label>
+      <select class="input" id="sex" name="sex">
         <option value="">Any</option>
-        <option value="yes">Has an image</option>
-        <option value="no">No image</option>
+        <option value="f">Female</option>
+        <option value="m">Male</option>
+        <option value="u">Unknown</option>
       </select>
+    </div>
+    <div class="field">
+      <span class="label" id="state-label">State</span>
+      <details class="multi" id="state-picker">
+        <summary class="input" aria-labelledby="state-label" id="state-summary">Any</summary>
+        <div class="multi-list" id="state-list"></div>
+      </details>
     </div>
     <div class="field">
       <label for="from">Stranded from</label>
@@ -44,23 +52,68 @@
       <label for="to">to</label>
       <input class="input" id="to" name="to" type="date">
     </div>
+    <div class="field">
+      <label for="scl_min">SCL from (cm)</label>
+      <input class="input" id="scl_min" name="scl_min" type="number" min="0" step="any" inputmode="decimal">
+    </div>
+    <div class="field">
+      <label for="scl_max">SCL to (cm)</label>
+      <input class="input" id="scl_max" name="scl_max" type="number" min="0" step="any" inputmode="decimal">
+    </div>
+    <div class="field">
+      <label for="decomp">Decomposition</label>
+      <select class="input" id="decomp" name="decomp">
+        <option value="">Any</option>
+        <option value="0">0</option><option value="1">1</option><option value="2">2</option>
+        <option value="3">3</option><option value="4">4</option><option value="5">5</option>
+        <option value="none">Not recorded</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="bone">Humerus sampled</label>
+      <select class="input" id="bone" name="bone">
+        <option value="">Any</option>
+        <option value="none">Not recorded</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="collab">Collaborator</label>
+      <input class="input" id="collab" name="collab" type="search" placeholder="Name contains">
+    </div>
+    <div class="field">
+      <label for="reading">Age reading</label>
+      <select class="input" id="reading" name="reading">
+        <option value="">Any</option>
+        <option value="yes">Has a reading</option>
+        <option value="no">No reading</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="image">Consensus image</label>
+      <select class="input" id="image" name="image">
+        <option value="">Any</option>
+        <option value="yes">Has an image</option>
+        <option value="no">No image</option>
+      </select>
+    </div>
     <div class="filters-actions">
       <button class="btn btn-primary" type="submit">Apply</button>
       <button class="btn btn-ghost" type="reset">Clear</button>
     </div>
   </form>
 
-  <p class="status" id="status" role="status">Loading…</p>
+  <div class="row list-bar">
+    <p class="status" id="status" role="status">Loading…</p>
+    <button class="btn btn-secondary" id="export" type="button" hidden>Download CSV</button>
+    <button class="btn btn-ghost" id="copy-link" type="button" hidden>Copy link</button>
+  </div>
 
-  <table class="table" id="results" hidden>
-    <thead>
-      <tr>
-        <th>STSSN</th><th>Species</th><th>Stranded</th><th>Sex</th>
-        <th>State</th><th class="num">SCL</th><th class="num">Rings</th><th>Image</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  </table>
+  <div class="table-wrap">
+    <table class="table" id="results" hidden>
+      <thead><tr id="head"></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
 
   <nav class="pager" id="pager" hidden>
     <button class="btn btn-ghost" data-page="prev" type="button">Previous</button>

@@ -22,5 +22,7 @@ load.sql
 node_modules/
 dist/
 
-# ...except the import template, which holds headers only
+# ...except the import templates, which hold headers only
 !assets/import-template.csv
+!assets/import-age-readings.csv
+!assets/import-extra-samples.csv
