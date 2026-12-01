@@ -7,13 +7,6 @@ import { KINDS, checkChildRows, toChildPayload, labelOf, findHeaderRow } from '.
 // CSV import of age readings or extra samples, keyed by STSSN. Same flow as
 // the samples import: check in the browser, dry run, then commit; all rows or
 // none. The rpcs (0010) are security invoker, so the insert policies decide.
-const profile = await requireRole(['personnel', 'admin']);
-const kind = new URLSearchParams(location.search).get('kind') === 'extras' ? 'extras' : 'readings';
-if (profile) {
-  renderShell(profile);
-  main();
-}
-
 const PREVIEW_CLEAN_ROWS = 50;
 
 const TEXT = {
@@ -37,6 +30,14 @@ const TEXT = {
     ],
   },
 };
+
+const profile = await requireRole(['personnel', 'admin']);
+const kind = new URLSearchParams(location.search).get('kind') === 'extras' ? 'extras' : 'readings';
+if (profile) {
+  renderShell(profile);
+  main();
+}
+
 
 function main() {
   const spec = KINDS[kind];
