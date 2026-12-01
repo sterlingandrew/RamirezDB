@@ -7,6 +7,9 @@ import { species } from '../format.js';
 // anon may call, and it returns only approved aggregates. Counts under 5 come
 // back as null with suppressed: true and are shown as "<5".
 
+const fmt = (n) => Number(n).toLocaleString();
+const count = (c) => (c.suppressed ? '<5' : fmt(c.count));
+
 renderShell(await currentProfile());
 
 const statusEl = document.getElementById('status');
@@ -19,8 +22,6 @@ if (error || !data) {
   statusEl.hidden = true;
 }
 
-const fmt = (n) => Number(n).toLocaleString();
-const count = (c) => (c.suppressed ? '<5' : fmt(c.count));
 
 function render(stats) {
   document.getElementById('total').textContent = `${fmt(stats.total)} samples`;
@@ -67,7 +68,8 @@ function render(stats) {
       const dd = document.createElement('dd');
       const bar = document.createElement('span');
       bar.className = b.suppressed ? 'bar bar-suppressed' : 'bar';
-      bar.style.width = `${((b.suppressed ? 2.5 : b.count) / max) * 100}%`;
+      // A suppressed cell gets a fixed hatched stub, so its width hints at no value.
+      if (!b.suppressed) bar.style.width = `${(b.count / max) * 100}%`;
       const label = document.createElement('span');
       label.className = 'bar-value';
       label.textContent = count(b);

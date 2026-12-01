@@ -102,6 +102,7 @@ probes ran as accounts created inside the same transaction and rolled back.
 | Returns only total, per-species count and 5 cm SCL bins; no state, location, collaborator, date or ID | Pass: keys are `total`, `bin_cm`, `updated_on` (a date of last change, not of any stranding), `species[code, count, suppressed, bins[from, to, count, suppressed]]` | 2026-12-01 |
 | Counts under 5 are null + suppressed, shown as "<5" | Pass: e.g. lk 0–5 cm and several ei and cm bins suppressed | 2026-12-01 |
 | Anon still gets zero rows from every table, the view and every other rpc | Pass: `supabase/tests/api-probe.sh` with the publishable key only: every read, write and rpc refused (401/404), Storage list returns `[]`, public URL 400, JPEG upload refused by RLS, `public_stats` 200 | 2026-12-01 |
+| Guest pages render signed out (headless Chrome, local server against the live API) | Pass: stats.html shows 1,234 samples, "last updated" date, 4 species with bars, "<5" as a fixed hatched stub, empty bins as 0; index.html shows the count, statistics and request-access buttons and the sign-in form; samples.html sends a guest to the landing page; guest nav is Statistics / Request access / Sign in. Found and fixed a load-order bug that left stats.html on "Loading…" | 2026-12-01 |
 | Lab has approved the published figures | | |
 
 Residual risk, accepted: a species total minus its visible bins gives the sum

@@ -201,6 +201,6 @@ details summary { cursor: pointer; font-weight: 600; }
 .bar { display: block; height: 16px; min-width: 2px; background: var(--accent);
   border-radius: 0 var(--radius) var(--radius) 0; }
 .bar-suppressed { background: repeating-linear-gradient(135deg, var(--line) 0 3px, transparent 3px 6px);
-  border: 1px solid var(--line); }
+  border: 1px solid var(--line); width: 28px; }
 .bar-value { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink); }
 .landing-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-4) 0 0; }

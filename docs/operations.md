@@ -25,14 +25,14 @@ none — it reads as if the question was answered.
 | | Where | Who owns the account |
 | --- | --- | --- |
 | Website | GitHub Pages, repo `sterlingandrew/RamirezDB` | sterlingandrew (move to a lab account before handoff) |
-| Database, API, logins | Supabase project `__PROJECT_REF__` | __SUPABASE_OWNER__ |
+| Database, API, logins | Supabase project `tusyiykdtblfuakjdrnw` | __SUPABASE_OWNER__ |
 
 Both accounts must be owned by the lab, not by a student. If either is still on
 a personal account, that is the first thing to fix.
 
 ## The site is down
 
-1. Check the Supabase project at https://supabase.com/dashboard/project/__PROJECT_REF__. **If it says paused, that is
+1. Check the Supabase project at https://supabase.com/dashboard/project/tusyiykdtblfuakjdrnw. **If it says paused, that is
    almost certainly the problem** — free-tier projects pause after about a week
    of no use, which a lab with a field season will hit every year. Click Restore
    and wait a few minutes.
@@ -45,7 +45,7 @@ a personal account, that is the first thing to fix.
 Free-tier automated backups are limited, so the lab takes its own.
 
 ```sh
-supabase db dump --project-ref __PROJECT_REF__ -f ramirezdb-$(date +%F).sql
+supabase db dump --project-ref tusyiykdtblfuakjdrnw -f ramirezdb-$(date +%F).sql
 ```
 
 - Schedule: weekly, plus before any migration
