@@ -6,6 +6,14 @@ const LINKS = [
   { href: 'new-sample.html', label: 'New sample', roles: ['personnel', 'admin'] },
   { href: 'import.html',     label: 'Import',     roles: ['personnel', 'admin'] },
   { href: 'admin.html',      label: 'Admin',      roles: ['admin'] },
+  { href: 'stats.html',      label: 'Statistics', roles: ['pending', 'personnel', 'admin'] },
+];
+
+// What a signed-out visitor sees.
+const GUEST_LINKS = [
+  { href: 'stats.html',          label: 'Statistics' },
+  { href: 'request-access.html', label: 'Request access' },
+  { href: 'index.html',          label: 'Sign in' },
 ];
 
 export function renderShell(profile) {
@@ -53,6 +61,14 @@ export function renderShell(profile) {
     out.textContent = 'Sign out';
     out.addEventListener('click', () => signOut());
     links.append(out);
+  } else {
+    for (const link of GUEST_LINKS) {
+      const a = document.createElement('a');
+      a.href = link.href;
+      a.textContent = link.label;
+      if (link.href === here) a.setAttribute('aria-current', 'page');
+      links.append(a);
+    }
   }
 
   nav.append(links);

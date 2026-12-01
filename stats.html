@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistics · RamirezDB</title>
+<meta name="description" content="Public summary of the Ramirez Lab sea turtle sample archive: sample counts and size distribution by species.">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<header id="shell-header"></header>
+<main class="page">
+  <h1>Sample archive in numbers</h1>
+  <p class="lede">
+    A public summary of the Ramirez Lab's stranded sea turtle samples: how many
+    there are, and their size, as straight carapace length (SCL), by species.
+    To protect stranding records, no locations, dates or IDs are shown, and any
+    count under 5 is shown as "&lt;5".
+  </p>
+
+  <p class="status" id="status" role="status">Loading…</p>
+
+  <section class="card stats-headline" id="headline" hidden>
+    <p class="big-number" id="total"></p>
+    <p class="hint" id="updated"></p>
+  </section>
+
+  <div id="species"></div>
+
+  <section class="card">
+    <h2>Working with the lab?</h2>
+    <p>Collaborators can ask for an account to see full records.</p>
+    <div class="row">
+      <a class="btn btn-secondary" href="request-access.html">Request access</a>
+      <a href="index.html">Lab sign-in</a>
+    </div>
+  </section>
+</main>
+<script type="module" src="js/pages/stats.js"></script>
+</body>
+</html>
