@@ -6,6 +6,12 @@ by someone who is not a programmer.
 Fill in every __PLACEHOLDER__ before handoff. An unfilled runbook is worse than
 none — it reads as if the question was answered.
 
+> **Winter pause.** On the free plan, Supabase pauses the project after about
+> a week with no use. The site then shows no data and sign-in fails. This
+> happened on 2026-12-01 after 10 quiet days. Fix: dashboard → the project →
+> **Restore**, wait about 5 minutes. Nothing is lost. The lab's choice:
+> __PAUSE_DECISION__ (Pro plan, or click Restore after each break).
+
 ## Who to contact
 
 | For | Person | Contact |
@@ -107,6 +113,15 @@ For someone you already know, skipping the request form:
 Admin page → Members → set their role to `pending` → Save role. They'll see the
 pending page from then on. Their past edits keep their name.
 
+## Public statistics
+
+`stats.html` needs no sign-in: the total number of samples and the size
+(SCL) distribution per species, from `public_stats()` (0011). Counts under 5
+show as "<5". It never shows places, dates, people or IDs. The landing page
+(`index.html`) shows the headline count. To add a figure, change
+`public_stats()` in a new migration, and get the lab's OK first: anything it
+returns is public.
+
 ## Importing the backlog
 
 Personnel import spreadsheets themselves from the **Import** page. The full
@@ -122,6 +137,11 @@ guide, with the accepted column headers, is [import.md](import.md). In short:
 **Anything confusing or broken during an import is a bug report.** Note the
 file, the row and the exact message, and send it to __MAINTAINER__. These are
 collected and fixed before handoff.
+
+Age readings and extra-sample locations import the same way, from the
+**Age readings** and **Extra samples** tabs on the Import page, keyed by
+STSSN. The inventory sheets' location columns (SIA section, muscle, …) can be
+imported as they are. See [import.md](import.md).
 
 To undo a bad import, an admin follows "Finding and undoing a batch" in
 [import.md](import.md).
@@ -203,6 +223,14 @@ something about sign-up or sign-in breaks, check these first.
 
 Notes:
 
+- **Turning on Turnstile, in this order:** (1) Cloudflare dashboard (lab
+  account) → Turnstile → Add widget, hostname `sterlingandrew.github.io` (or
+  the lab's Pages host), mode Managed. (2) Paste the **site key** into
+  `TURNSTILE_SITE_KEY` in `js/config.js`, push, wait for Pages to deploy, and
+  check the widget shows on the sign-in, Request access and Forgot pages.
+  (3) Only then: Supabase → Authentication → Attack Protection → CAPTCHA on,
+  provider Turnstile, paste the **secret key**. (4) Sign in, request access
+  and reset once each as a test.
 - **Turnstile has two keys.** The site key is public and goes in
   `js/config.js` (`TURNSTILE_SITE_KEY`). The secret key goes only in the
   Supabase CAPTCHA setting. Both come from the Cloudflare dashboard →

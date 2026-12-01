@@ -181,6 +181,42 @@ that are filled in are written; **a blank cell never erases** a stored value.
 New STSSNs in the same file are still added. Changing the checkbox means
 running the dry run again.
 
+## Age readings and extra samples
+
+Import → **Age readings** or **Extra samples** (tabs at the top of the Import
+page). Same steps as samples: choose the CSV, fix what's listed, dry run,
+import. All rows are saved, or none are. Each row names a sample that is
+**already in the database** by its STSSN; an unknown STSSN is an error, and an
+alternate ID is an error that names the STSSN to use. Import the samples first.
+
+**Age readings** ([template](../assets/import-age-readings.csv)), at most 1000 rows:
+
+| Header | Required | Meaning |
+| --- | --- | --- |
+| `stssn.id` | yes | The sample |
+| `reader` | no | The reader's email or full name, as on their account. Blank = you. The reader must have an account |
+| `rings` | yes | Whole number, 0 or more |
+| `annulus` | yes | Number, 0 or more |
+| `note` | no | Saved as a note on the sample and linked to the reading |
+
+One reading per reader per sample. A reader who already has a reading for that
+sample is an error unless **Update existing readings** is ticked.
+
+**Extra samples** ([template](../assets/import-extra-samples.csv)), at most 2000 rows,
+in either layout:
+
+- One row per extra sample: `stssn.id`, `sample.type`, `location`, `side`
+  (left/right, L/R accepted), `processed` (y/n or blank).
+- **The lab's inventory layout**, as in LK_Inventory: `stssn.id` plus any of
+  `bone ends`, `skeleto section`, `SIA section`, `extra whole bone`, `muscle`,
+  `epidermis`, `barnacle`, `other (specify)`. Each filled cell becomes one extra
+  sample of that type, stored at the location written in the cell (e.g.
+  `LK.DB.1.2`). Other columns (bone.id, notes, …) are listed as not imported.
+  The same sheet can go through the samples import and then this one.
+
+An extra sample already recorded (same STSSN, type, location and side) is an
+error, so importing the same sheet twice adds nothing.
+
 ## Keep an import log
 
 One line per import, in the lab's shared drive next to the source sheets:
