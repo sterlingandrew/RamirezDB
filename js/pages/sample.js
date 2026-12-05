@@ -23,6 +23,12 @@ const canWrite = ['personnel', 'admin'].includes(profile?.role);
 const isAdmin = profile?.role === 'admin';
 
 let sample = null;  // the last load, children included
+// Image state (see renderImages). Declared up here, before the top-level
+// `await load()` below runs: a let/const further down the file isn't
+// initialised yet when load() reaches it, and throws a ReferenceError.
+let blobUrls = [];
+const copyTried = new Set();    // image_ids attempted on this page load
+const copyProblems = new Map(); // image_id -> message, for failed copies
 
 // ------------------------------------------------------------- child tables
 // One spec per child table. The table, the Edit form, the Add form and the
@@ -371,9 +377,6 @@ function errorText(error, spec) {
 // (legacy Dropbox rows, or an import whose copy failed) is copied in
 // automatically when personnel or an admin opens the page; there's no server
 // of ours to do it in the background (ADR-001). A failed copy shows a button.
-let blobUrls = [];
-const copyTried = new Set();   // image_ids attempted on this page load
-const copyProblems = new Map(); // image_id -> message, for failed copies
 
 async function renderImages() {
   const rows = sample.consensus_image ?? [];
