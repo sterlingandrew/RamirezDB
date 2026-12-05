@@ -1,6 +1,7 @@
 # Security report
 
-Filled in during Sprint 5. Stubbed now so the pass has somewhere to land.
+Day 8 security pass: 2026-12-01. Rows still blank need a person at a browser or a
+real account; they are on the handoff test checklist.
 
 Method: with only the public publishable key, and then as each role, attempt every
 operation the role should not be able to perform. Queries in
@@ -26,7 +27,7 @@ operation the role should not be able to perform. Queries in
 | Dashboard security advisor clear | Fail: findings 1–2 | 2026-10-31 |
 | Dashboard performance advisor clear | Fail: finding 3. Unused-index notices are expected at this data size | 2026-10-31 |
 | Leaked-password protection and minimum length on | Fail: finding 2 | 2026-10-31 |
-| Allowed origins restricted to the Pages domain | | |
+| Auth redirects restricted to the Pages domain (the REST API has no origin allow-list; the publishable key works from anywhere by design, and RLS is the boundary) | Pass: Site URL and Redirect URLs are `https://sterlingandrew.github.io/RamirezDB/` and `/**` only (operations.md). Must be changed the day the repo moves | 2026-11-07 |
 
 ## Registration (0007, Day 3)
 
@@ -77,6 +78,53 @@ probes ran as accounts created inside the same transaction and rolled back.
 | Copying from Dropbox works from the browser | Dropbox's download host returns the file with `Access-Control-Allow-Origin: *` (curl and Node). To check on the page: Add link, New sample with a link, import with links, admin bulk copy | |
 | Detail page end to end as personnel and admin (add / edit / delete per child table, upload, delete image, delete sample) | | |
 
+## Search, export, child-table import (0010, Day 6)
+
+| Check | Result | Date |
+| --- | --- | --- |
+| `sample_search` is `security_invoker`, granted to `authenticated` only | Pass: anon gets 42501 through the API and in SQL; pending sees 0 rows; personnel sees 1234 (81 with images, 0 with readings) | 2026-12-01 |
+| STSSN search also matches alternate IDs | Pass: searching an alternate ID returns exactly its owning sample | 2026-12-01 |
+| Five-filter query over the full table (species, sex, state, SCL, has-reading, plus ID search, sorted) | Pass: EXPLAIN ANALYZE 1.6 ms, bitmap AND on the new state and species indexes | 2026-12-01 |
+| The page's filter syntax (ID-or-alternate search, state multi-select with "not recorded", combined or-groups, nulls-last sort) is accepted by PostgREST | Pass: each returns 401 for anon (parsed, then refused), a malformed one returns 400 | 2026-12-01 |
+| `import_age_readings` / `import_extra_samples` are security invoker, refused for pending and anon | Pass: pending gets 42501 on both, dry run included; anon has no execute | 2026-12-01 |
+| Child imports reject unknown STSSNs and alternate IDs (naming the STSSN to use), unknown readers, in-file duplicates, already-recorded extra samples, bad y/n, unknown columns; all-or-nothing | Pass (SQL, rolled back) | 2026-12-01 |
+| Existing reading only overwritten with "Update existing" | Pass: without it the row is an error; with it 0 added, 1 updated | 2026-12-01 |
+| Child import rows carry the batch id in `audit_log.change_note` | Pass (rolled back): reading `INSERT`, its note, extra sample `INSERT` and the batch note update all carry the batch | 2026-12-01 |
+| Personnel cannot delete an imported extra sample | Pass: 0 rows | 2026-12-01 |
+| CSV export count matches the on-screen count over more than 1000 rows | | |
+| Image thumbnails load for personnel and admin (Day 6 bug report) | Data side pass: all 81 `raw_image` paths match a bucket key exactly (no leading slash, case or extension mismatch), no orphan objects. Pages download with the viewer's session, never `getPublicUrl`. On-screen check pending | 2026-12-01 |
+
+## Public statistics (0011, Day 7)
+
+| Check | Result | Date |
+| --- | --- | --- |
+| `public_stats()` is security definer with a pinned search_path; anon can execute it and no other function | Pass: `has_function_privilege('anon', …)` is true only for `public_stats` | 2026-12-01 |
+| Returns only total, per-species count and 5 cm SCL bins; no state, location, collaborator, date or ID | Pass: keys are `total`, `bin_cm`, `updated_on` (a date of last change, not of any stranding), `species[code, count, suppressed, bins[from, to, count, suppressed]]` | 2026-12-01 |
+| Counts under 5 are null + suppressed, shown as "<5" | Pass: e.g. lk 0–5 cm and several ei and cm bins suppressed | 2026-12-01 |
+| Anon still gets zero rows from every table, the view and every other rpc | Pass: `supabase/tests/api-probe.sh` with the publishable key only: every read, write and rpc refused (401/404), Storage list returns `[]`, public URL 400, JPEG upload refused by RLS, `public_stats` 200 | 2026-12-01 |
+| Guest pages render signed out (headless Chrome, local server against the live API) | Pass: stats.html shows 1,234 samples, "last updated" date, 4 species with bars, "<5" as a fixed hatched stub, empty bins as 0; index.html shows the count, statistics and request-access buttons and the sign-in form; samples.html sends a guest to the landing page; guest nav is Statistics / Request access / Sign in. Found and fixed a load-order bug that left stats.html on "Loading…" | 2026-12-01 |
+| Lab has approved the published figures | | |
+
+Residual risk, accepted: a species total minus its visible bins gives the sum
+of its suppressed bins plus its unmeasured samples. With several suppressed
+bins per species and unmeasured samples mixed in, that sum doesn't single out
+one stranding.
+
+## Security pass (Day 8)
+
+| Check | Result | Date |
+| --- | --- | --- |
+| Every security definer function has a pinned search_path | Pass: all 14 (`approve_request`, `auth_role`, `can_write`, `guard_last_admin_delete`, `guard_role_change`, `handle_new_user`, `is_admin`, `is_member`, `list_requests`, `log_row_change`, `log_sample_change`, `public_stats`, `reject_request`, `rls_auto_enable`) | 2026-12-01 |
+| Every security definer function has an explicit role check, or can't be called | Pass: `approve_request`, `reject_request`, `list_requests` check `is_admin()`; triggers and `rls_auto_enable` are not executable by any API role; `is_admin` / `is_member` / `can_write` / `auth_role` only describe the caller and are refused to anon; `public_stats` is public by design | 2026-12-01 |
+| RLS on every table | Pass: all 8 tables; the one view is security_invoker | 2026-12-01 |
+| curl with the publishable key alone | Pass: see the 0011 row above | 2026-12-01 |
+| curl with a pending account's JWT | | |
+| Signed URL expires | N/A by design: the site never creates signed or public URLs (0009). Images are downloaded with the viewer's session into `blob:` URLs that die with the tab | 2026-12-01 |
+| Security advisor | Accepted warnings only: `public_stats` executable by anon (intended, this is the public surface); 7 definer functions callable when signed in (intended, see the role-check row); leaked-password protection (Pro plan, finding 2) | 2026-12-01 |
+| Performance advisor | Accepted: unused-index notices (lab-scale data; `sample_strand_date_idx` is used by the default sort as the table grows); two permissive UPDATE policies on profiles (finding 3) | 2026-12-01 |
+| CAPTCHA on sign-up, sign-in and reset (Turnstile) | | |
+| Live site works per role after merge | | |
+
 ## Findings
 
 | # | Severity | Finding | Fix | Retested |
@@ -84,3 +132,4 @@ probes ran as accounts created inside the same transaction and rolled back.
 | 1 | Low | All 10 `security definer` functions in `public` can be called by `anon` and `authenticated` through `/rest/v1/rpc`. The trigger functions refuse a direct call, and `is_admin` / `is_member` / `can_write` / `auth_role` only describe the caller | `revoke execute ... from anon, authenticated` on the trigger functions and `rls_auto_enable`, and revoke the helpers from `anon`, in the next migration | Fixed in 0007. 2026-11-07: anon gets 42501 calling `is_admin` and `approve_request`, and authenticated gets 42501 calling `handle_new_user`. The advisor still lists `is_admin`, `is_member`, `can_write`, `auth_role`, `approve_request`, `reject_request` and `list_requests` as callable when signed in. That's intended: the policies need the helpers, and the three rpcs check `is_admin()` themselves |
 | 2 | Medium | Leaked-password protection is off. That matters more now that registration is open | Dashboard → Authentication → Providers → Email: enable leaked-password protection and set a minimum length | Partly fixed 2026-11-07: minimum length set to 10 (matches `MIN_PASSWORD`). Leaked-password protection is still off because it needs the Pro plan, and the advisor still lists it. Accepted for now: the 10-character minimum is the mitigation |
 | 3 | Low | `profiles_select` and `profiles_update_self` call `auth.uid()` once per row, and profiles has two permissive UPDATE policies | Wrap the call as `(select auth.uid())`. Negligible at lab scale | Fixed in 0007 (2026-11-07). The `auth_rls_initplan` notice is gone. Two permissive UPDATE policies remain, kept for readability |
+| 4 | Info | The free-tier project paused after 10 idle days (found 2026-12-01: hostname gone, restored from the dashboard, data intact: 1234 samples, 81 images, 81 objects) | The lab decides: Pro plan, or a Restore click after every idle week (operations.md, top) | Restored 2026-12-01 |

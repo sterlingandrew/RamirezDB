@@ -1,12 +1,24 @@
 import { currentProfile, signIn, MEMBERS } from '../auth.js';
 import { renderShell } from '../shell.js';
 import { mountCaptcha } from '../captcha.js';
+import { supabase } from '../supabase.js';
 
 const home = (profile) => MEMBERS.includes(profile.role) ? 'samples.html' : 'pending.html';
 
 const profile = await currentProfile();
 renderShell(profile);
 if (profile) location.href = home(profile);
+
+// Headline count from the public stats (0011); nothing else is public.
+supabase.rpc('public_stats').then(({ data, error }) => {
+  const el = document.getElementById('headline-count');
+  if (error || !data) {
+    el.textContent = '';
+    document.getElementById('headline-note').textContent = 'Figures are on the statistics page.';
+    return;
+  }
+  el.textContent = Number(data.total).toLocaleString();
+});
 
 const form = document.getElementById('signin');
 const errorEl = document.getElementById('signin-error');

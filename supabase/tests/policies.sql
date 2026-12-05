@@ -148,3 +148,49 @@ select set_config('request.jwt.claims', json_build_object('role', 'authenticated
 set local role authenticated;
 -- delete from sample where stssn = (select stssn from alt_id limit 1);   -- must fail: 23503
 rollback;
+
+-- ------------------------------------------------ 0010 / 0011 (Days 6–8)
+-- anon: the list view is refused (42501); public_stats() answers; no other
+-- function in public is executable.
+begin;
+set local role anon;
+-- select count(*) from sample_search;                         -- must fail: 42501
+select public_stats() ->> 'total' as public_total;             -- expect the sample count
+rollback;
+
+select p.proname
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute');
+-- expect exactly one row: public_stats
+
+-- Every security definer function in public has a pinned search_path.
+select p.proname
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and p.prosecdef and p.proconfig is null;
+-- expect no rows
+
+-- pending: sample_search 0 rows; child imports refused, dry run included.
+begin;
+select set_config('request.jwt.claims', json_build_object('role', 'authenticated',
+  'sub', (select id from profiles where email = 'test-pending@ramirezdb.test'))::text, true);
+set local role authenticated;
+select count(*) as search_rows from sample_search;             -- expect 0
+-- select import_age_readings('[{"stssn":"x","rings":1,"annulus":1}]');   -- must fail: 42501
+-- select import_extra_samples('[{"stssn":"x","sample_type":"t","location":"l"}]'); -- must fail: 42501
+rollback;
+
+-- personnel: an unknown STSSN, an alternate ID and an existing extra sample
+-- are each reported per row; nothing is written.
+begin;
+select set_config('request.jwt.claims', json_build_object('role', 'authenticated',
+  'sub', (select id from profiles where email = 'test-personnel@ramirezdb.test'))::text, true);
+set local role authenticated;
+select import_age_readings(jsonb_build_array(
+  jsonb_build_object('_row', 2, 'stssn', 'ZZNOPE20990101-01', 'rings', 1, 'annulus', 1),
+  jsonb_build_object('_row', 3, 'stssn', (select other_id from alt_id where other_id <> stssn limit 1), 'rings', 1, 'annulus', 1)
+)) -> 'errors';                                                -- expect 2 errors
+select import_extra_samples(jsonb_build_array(
+  (select jsonb_build_object('_row', 2, 'stssn', stssn, 'sample_type', sample_type, 'location', location)
+     from extra_sample limit 1)
+)) -> 'errors';                                                -- expect "already recorded"
+rollback;

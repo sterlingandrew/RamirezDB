@@ -67,9 +67,12 @@ number. Policies are SQL in this repo, never clicked into the dashboard.
 | `js/captcha.js` | Cloudflare Turnstile widget for sign-in, request access and reset |
 | `js/shell.js` | header and role-aware nav |
 | `js/pages/*.js` | one module per screen |
+| `js/import-rules.js`, `js/child-import-rules.js` | CSV header mapping and cell checks (no DOM; testable in Node) |
+| `stats.html` | public statistics, no sign-in (`public_stats()`, 0011) |
 | `supabase/migrations/` | schema, roles, policies, triggers |
 | `supabase/templates/` | auth email templates, pasted into the dashboard |
-| `docs/` | role matrix, operations runbook, security report |
+| `supabase/tests/` | `policies.sql` (SQL probes per role) and `api-probe.sh` (curl probes with the publishable key or a JWT) |
+| `docs/` | role matrix, operations runbook, import guide, security report |
 
 `.nojekyll` is required: without it Pages runs the tree through Jekyll, which
 silently drops any path beginning with an underscore.

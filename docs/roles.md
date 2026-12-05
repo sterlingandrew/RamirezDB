@@ -23,6 +23,8 @@ Decided with the lab on Oct 10. C = create, R = read, U = update, D = delete. Bl
 | audit_log | | | | R |
 | profiles | | R (own row) | R | CRUD |
 | Storage: consensus-images | | | CR | CRD |
+| sample_search (view, 0010) | | | R | R |
+| public_stats() (rpc, 0011) | execute | execute | execute | execute |
 
 Enforced by `0003_rls_policies.sql` (insert, update, delete) and
 `0006_roles.sql`, which supersedes 0003's select policies and closes its open
