@@ -26,7 +26,7 @@
     </div>
   </section>
 
-  <form id="signin" class="card" novalidate>
+  <form id="signin" class="card" method="post" data-guard novalidate>
     <h2>Lab sign-in</h2>
     <div class="field">
       <label for="email">Email</label>
@@ -53,6 +53,7 @@
     <a class="btn btn-secondary" href="request-access.html">Request access</a>
   </section>
 </main>
+<script src="js/form-guard.js"></script>
 <script type="module" src="js/pages/index.js"></script>
 </body>
 </html>

@@ -17,7 +17,7 @@
     records.
   </p>
 
-  <form id="request" class="card" novalidate>
+  <form id="request" class="card" method="post" data-guard novalidate>
     <div class="field">
       <label for="full_name">Full name</label>
       <input class="input" id="full_name" name="full_name" autocomplete="name" maxlength="200" required>
@@ -55,6 +55,7 @@
     </p>
   </section>
 </main>
+<script src="js/form-guard.js"></script>
 <script type="module" src="js/pages/request-access.js"></script>
 </body>
 </html>

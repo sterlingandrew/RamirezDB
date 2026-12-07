@@ -36,7 +36,7 @@ form.addEventListener('submit', async (event) => {
   if (!form.email.checkValidity()) return fail('That email address doesn\'t look right.');
   const passwordError = passwordMessage(fields.password);
   if (passwordError) return fail(passwordError);
-  if (captcha.required && !captcha.token()) return fail('Please complete the check above the button.');
+  if (captcha.required && !captcha.token()) return fail(captcha.problem());
 
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
@@ -58,3 +58,4 @@ form.addEventListener('submit', async (event) => {
     captcha.reset();
   }
 });
+form.dataset.ready = 'true'; // tells js/form-guard.js this handler is live

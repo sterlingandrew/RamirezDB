@@ -19,7 +19,7 @@ form.addEventListener('submit', async (event) => {
     return;
   }
   if (captcha.required && !captcha.token()) {
-    errorEl.textContent = 'Please complete the check above the button.';
+    errorEl.textContent = captcha.problem();
     errorEl.hidden = false;
     return;
   }
@@ -46,3 +46,4 @@ form.addEventListener('submit', async (event) => {
   form.hidden = true;
   document.getElementById('sent').hidden = false;
 });
+form.dataset.ready = 'true'; // tells js/form-guard.js this handler is live
