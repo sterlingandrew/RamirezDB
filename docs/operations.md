@@ -20,14 +20,15 @@ none — it reads as if the question was answered.
 | Lab data questions | __PI__ | __EMAIL__ |
 | Account requests | __ADMIN__ | __EMAIL__ |
 
-## The two services
+## The services
 
 | | Where | Who owns the account |
 | --- | --- | --- |
 | Website | GitHub Pages, repo `sterlingandrew/RamirezDB` | sterlingandrew (move to a lab account before handoff) |
 | Database, API, logins | Supabase project `tusyiykdtblfuakjdrnw` | __SUPABASE_OWNER__ |
+| Bot check on sign-in, Request access and Forgot | Cloudflare Turnstile widget "RamirezDB" | Andrew's personal Cloudflare account (2026-12-07). Move to a lab account before handoff: see "Moving Turnstile to a lab account" below |
 
-Both accounts must be owned by the lab, not by a student. If either is still on
+Every account must be owned by the lab, not by a student. If any is still on
 a personal account, that is the first thing to fix.
 
 ## The site is down
@@ -215,7 +216,7 @@ something about sign-up or sign-in breaks, check these first.
 | Minimum password length | Sign In / Providers → Email | 10 (must match `MIN_PASSWORD` in `js/config.js`) | 2026-11-07 |
 | Password requirements | Sign In / Providers → Email | Lowercase, uppercase, digits and symbols (checked in the browser by `js/password.js`; change both together) | 2026-11-07 |
 | Leaked-password protection | Sign In / Providers → Email | Off: Pro plan only. The security advisor still flags it (2026-11-07). Turn it on if the lab upgrades | 2026-11-07 |
-| CAPTCHA | Attack Protection | On, provider Cloudflare Turnstile, secret key from Cloudflare | __DATE__ |
+| CAPTCHA | Attack Protection | On, provider Cloudflare Turnstile, secret key from the Cloudflare widget "RamirezDB" | 2026-12-07 |
 | Site URL | URL Configuration | `https://sterlingandrew.github.io/RamirezDB/` | 2026-11-07 |
 | Redirect URLs | URL Configuration | `https://sterlingandrew.github.io/RamirezDB/**` only | 2026-11-07 |
 | Confirm signup email | Emails → Templates | Subject and body from `supabase/templates/confirmation.html` | __DATE__ |
@@ -236,6 +237,21 @@ Notes:
   Supabase CAPTCHA setting. Both come from the Cloudflare dashboard →
   Turnstile, widget hostname `sterlingandrew.github.io`. Turning CAPTCHA on
   in Supabase before the site key is deployed blocks every sign-in.
+- **If someone says the sign-in page "won't send".** The forms refuse to send
+  without the security check, on purpose: Supabase rejects every sign-in,
+  sign-up and reset without a Turnstile token. If an ad blocker, school or
+  office filter, or privacy extension blocks `challenges.cloudflare.com`, the
+  page says so where the check should be. Ask them to allow that address or
+  try another browser or network. Nothing is sent and no password ever goes
+  into the address bar (`js/form-guard.js`, `method="post"` on the forms).
+- **Moving Turnstile to a lab account.** In the lab's Cloudflare account, add
+  a widget the same way (hostname `sterlingandrew.github.io`, or the lab's
+  Pages host, mode Managed). Same order as turning it on: new site key in
+  `js/config.js`, push, wait for the deploy, check the widget shows on the
+  three pages, then paste the new secret key into Supabase → Attack
+  Protection and save. Test sign-in, then delete the old widget from the
+  personal account. Swapping the Supabase secret before the new site key is
+  live blocks every sign-in.
 - **The Site URL and redirect list contain the GitHub Pages address.** When the
   repo moves to a lab account (Day 9), the address changes: update both
   settings and the Turnstile widget hostname the same day, or confirmation and
@@ -256,5 +272,9 @@ a pull request, merge when it is right.
 - The **secret key** (`sb_secret_…`, formerly `service_role`) must never be in
   the repo. If it ever is, rotate it in the dashboard immediately — removing
   the commit is not enough.
+- The **Turnstile secret key** lives only in Supabase → Attack Protection.
+  If it leaks, rotate it in Cloudflare → Turnstile → the widget → rotate
+  secret key, and paste the new one into Supabase the same minute. The site
+  key doesn't change, so no deploy is needed.
 - The old MySQL password is still in the `turtlesite` git history. Rotate it
   regardless; it is overdue and unrelated to this stack.

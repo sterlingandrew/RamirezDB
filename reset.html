@@ -12,7 +12,7 @@
   <h1>Choose a new password</h1>
   <p class="status" id="status" role="status">Checking your link…</p>
 
-  <form id="reset" class="card" novalidate hidden>
+  <form id="reset" class="card" method="post" data-guard novalidate hidden>
     <div class="field">
       <label for="password">New password</label>
       <input class="input" id="password" name="password" type="password" autocomplete="new-password" required>
@@ -28,6 +28,7 @@
 </main>
 <!-- Runs before the modules: the Supabase client may clear the hash while it reads it. -->
 <script>window.RESET_HASH = location.hash;</script>
+<script src="js/form-guard.js"></script>
 <script type="module" src="js/pages/reset.js"></script>
 </body>
 </html>

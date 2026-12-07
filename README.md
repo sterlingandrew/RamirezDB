@@ -65,6 +65,7 @@ number. Policies are SQL in this repo, never clicked into the dashboard.
 | `js/supabase.js` | the single shared client |
 | `js/auth.js` | session, sign-in/out, request access, role lookup, page guard |
 | `js/captcha.js` | Cloudflare Turnstile widget for sign-in, request access and reset |
+| `js/form-guard.js` | classic script on every auth page: blocks a submit until the page's module is live, so a failed load never sends a password in the URL |
 | `js/shell.js` | header and role-aware nav |
 | `js/pages/*.js` | one module per screen |
 | `js/import-rules.js`, `js/child-import-rules.js` | CSV header mapping and cell checks (no DOM; testable in Node) |

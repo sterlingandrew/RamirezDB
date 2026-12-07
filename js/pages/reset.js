@@ -51,3 +51,4 @@ form.addEventListener('submit', async (event) => {
   const profile = await currentProfile();
   location.href = profile && MEMBERS.includes(profile.role) ? 'samples.html' : 'pending.html';
 });
+form.dataset.ready = 'true'; // tells js/form-guard.js this handler is live
