@@ -3,7 +3,8 @@ import { requireRole } from '../auth.js';
 import { renderShell } from '../shell.js';
 import { PAGE_SIZE } from '../config.js';
 import { species, sex, date, num, blank } from '../format.js';
-import { COLUMNS as IMPORT_COLUMNS } from '../import-rules.js';
+import { COLUMNS as IMPORT_COLUMNS, checkCell } from '../import-rules.js';
+import { KINDS as CHILD_KINDS } from '../child-import-rules.js';
 
 // The sample list. Reads the sample_search view (0010): one row per sample,
 // with has_reading, has_images and alt_ids. The view is security_invoker, so
@@ -54,7 +55,8 @@ function main() {
   const statusEl = document.getElementById('status');
   const pager = document.getElementById('pager');
   const pagerLabel = document.getElementById('pager-label');
-  const exportBtn = document.getElementById('export');
+  const exportMenu = document.getElementById('export');
+  const exportSummary = document.getElementById('export-summary');
   const copyBtn = document.getElementById('copy-link');
   const stateList = document.getElementById('state-list');
   const stateSummary = document.getElementById('state-summary');
@@ -174,7 +176,8 @@ function main() {
     const { data, count, error } = await query;
     if (seq !== loadSeq) return; // a newer load started
 
-    exportBtn.hidden = true;
+    exportMenu.hidden = true;
+    exportMenu.open = false;
     copyBtn.hidden = false;
     if (error) {
       // A page past the end (e.g. an old link) comes back as 416.
@@ -198,8 +201,8 @@ function main() {
 
     body.replaceChildren(...data.map(renderRow));
     statusEl.textContent = `${lastCount} sample${lastCount === 1 ? '' : 's'} match.`;
-    exportBtn.hidden = false;
-    exportBtn.textContent = `Download CSV (${lastCount})`;
+    exportMenu.hidden = false;
+    exportSummary.textContent = `Download CSV (${lastCount})`;
     table.hidden = false;
     pager.hidden = lastCount <= PAGE_SIZE;
     const first = state.page * PAGE_SIZE + 1;
@@ -257,58 +260,156 @@ function main() {
   }
 
   // ------------------------------------------------------------ CSV export
-  // Every row matching the current filter and sort. One response is capped,
-  // so this pages through with range() until a short page comes back. The
-  // sample columns use the import template's headers, so an export can be
-  // edited and imported again with "Update existing samples".
-  const SAMPLE_KEYS = IMPORT_COLUMNS.map((c) => c.key).filter((k) => k !== 'raw_image' && k !== 'image_folder');
-  const EXPORT_HEADERS = [
-    ...SAMPLE_KEYS.map((k) => IMPORT_COLUMNS.find((c) => c.key === k).label),
-    'alternate.ids', 'has.reading', 'has.image',
+  // Every sample matching the current filter and sort, and, as separate
+  // files, their age readings, extra samples and notes. One response is
+  // capped, so everything pages through with range() until a short page.
+  //
+  // Each file uses its importer's headers, so it can be edited and imported
+  // again: samples with "Update existing samples" (other.id and image links
+  // included, "; "-separated), the child files under Import → Age readings /
+  // Extra samples. entered.by and has.* are listed as "not imported" there.
+  const VIEW_COLUMN = { raw_image: 'image_links', image_folder: 'image_folders', alt_ids: 'alt_id_list' };
+  const SAMPLE_EXPORT = [
+    ...IMPORT_COLUMNS.map((c) => ({ label: c.label, col: VIEW_COLUMN[c.key] ?? c.key })),
+    { label: 'entered.by', col: 'entered_by_name' },
+    { label: 'has.reading', col: 'has_reading', yesNo: true },
+    { label: 'has.image', col: 'has_images', yesNo: true },
   ];
 
-  async function exportCsv() {
-    exportBtn.disabled = true;
+  const childLabels = (kind) => CHILD_KINDS[kind].columns.map((c) => c.label);
+  const EXPORTS = {
+    samples: {
+      file: 'samples',
+      async rows(progress) {
+        const rows = await pageAll(() => applySort(applyFilters(
+          supabase.from('sample_search').select(SAMPLE_EXPORT.map((c) => c.col).join(', ')),
+          state), state), progress);
+        return {
+          headers: SAMPLE_EXPORT.map((c) => c.label),
+          lines: rows.map((r) => SAMPLE_EXPORT.map((c) => (c.yesNo ? (r[c.col] ? 'yes' : 'no')
+            : c.col === 'stssn' ? exportStssn(r.stssn) : r[c.col]))),
+          samples: rows.length,
+        };
+      },
+    },
+    readings: {
+      file: 'age-readings',
+      async rows(progress) {
+        const order = await matchingStssns(progress);
+        const rows = await childRows('age_reading',
+          'stssn, rings, annulus, reader:profiles!age_reading_user_id_fkey ( email, full_name ), '
+          + 'linked:note!age_reading_note_fkey ( contents )', ['stssn', 'user_id'], order, progress);
+        return {
+          headers: childLabels('readings'),
+          lines: rows.map((r) => [exportStssn(r.stssn), r.reader?.email ?? r.reader?.full_name ?? '', r.rings, r.annulus,
+            r.linked?.contents ?? '']),
+          samples: order.size,
+        };
+      },
+    },
+    extras: {
+      file: 'extra-samples',
+      async rows(progress) {
+        const order = await matchingStssns(progress);
+        const rows = await childRows('extra_sample', 'stssn, sample_type, location, side, processed',
+          ['extra_id'], order, progress);
+        return {
+          headers: childLabels('extras'),
+          lines: rows.map((r) => [exportStssn(r.stssn), r.sample_type, r.location, r.side, r.processed]),
+          samples: order.size,
+        };
+      },
+    },
+    notes: {
+      // Not importable yet: written for reading and archiving.
+      file: 'notes',
+      async rows(progress) {
+        const order = await matchingStssns(progress);
+        const rows = await childRows('note',
+          'stssn:for_sample, note_id, date, note_type, contents, by:profiles!note_left_by_fkey ( full_name )',
+          ['note_id'], order, progress, 'for_sample');
+        return {
+          headers: ['stssn.id', 'date', 'type', 'by', 'note'],
+          lines: rows.map((r) => [r.stssn, r.date ?? '', r.note_type, r.by?.full_name ?? '', r.contents]),
+          samples: order.size,
+        };
+      },
+    },
+  };
+
+  // A legacy STSSN the importer would refuse or "fix" (BJA19991129-02right)
+  // gets the leading * that means "keep exactly as written", so the file
+  // updates that same sample when imported again.
+  function exportStssn(id) {
+    const r = checkCell('stssn', id);
+    return r.error || r.value !== id ? `*${id}` : id;
+  }
+
+  // Page through `build()` (a fresh query each time, so range() can be set).
+  async function pageAll(build, progress) {
     const rows = [];
+    for (let from = 0; ; from += CHUNK) {
+      progress(rows.length);
+      const { data, error } = await build().range(from, from + CHUNK - 1);
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length < CHUNK) return rows;
+    }
+  }
+
+  // The listed samples' STSSNs, in list order: STSSN -> position.
+  async function matchingStssns(progress) {
+    const rows = await pageAll(() => applySort(applyFilters(
+      supabase.from('sample_search').select('stssn'), state), state), progress);
+    return new Map(rows.map((r, i) => [r.stssn, i]));
+  }
+
+  // Child rows of the listed samples, in list order. The whole child table is
+  // read and filtered here: a filter of up to 1234 STSSNs won't fit in a URL,
+  // and the tables are small (a few thousand rows at most).
+  // `keys` order the read uniquely, so paging neither skips nor repeats a row.
+  async function childRows(table, select, keys, order, progress, fk = 'stssn') {
+    const all = await pageAll(() => keys.reduce((q, k) => q.order(k), supabase.from(table).select(select)
+      .not(fk, 'is', null)), progress);
+    return all.filter((r) => order.has(r.stssn))
+      .sort((a, b) => order.get(a.stssn) - order.get(b.stssn));
+  }
+
+  async function exportCsv(kind) {
+    const spec = EXPORTS[kind];
+    exportMenu.open = false;
+    exportMenu.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     const expected = lastCount;
+    let out;
     try {
-      for (let from = 0; ; from += CHUNK) {
-        statusEl.textContent = `Preparing CSV: ${rows.length} of ${expected} rows…`;
-        const query = applySort(applyFilters(
-          supabase.from('sample_search').select([...SAMPLE_KEYS, 'alt_ids', 'has_reading', 'has_images'].join(', ')),
-          state), state).range(from, from + CHUNK - 1);
-        const { data, error } = await query;
-        if (error) throw error;
-        rows.push(...data);
-        if (data.length < CHUNK) break;
-      }
+      out = await spec.rows((n) => {
+        statusEl.textContent = `Preparing CSV… ${n ? `${n} rows read` : ''}`;
+      });
     } catch (error) {
       statusEl.textContent = 'The download failed: ' + error.message;
-      exportBtn.disabled = false;
+      exportMenu.querySelectorAll('button').forEach((b) => { b.disabled = false; });
       return;
     }
 
-    const lines = [EXPORT_HEADERS.map(csvCell).join(',')];
-    for (const r of rows) {
-      lines.push([
-        ...SAMPLE_KEYS.map((k) => r[k]),
-        r.alt_ids, r.has_reading ? 'yes' : 'no', r.has_images ? 'yes' : 'no',
-      ].map(csvCell).join(','));
-    }
+    const lines = [out.headers.map(csvCell).join(',')];
+    for (const line of out.lines) lines.push(line.map(csvCell).join(','));
     // BOM so Excel opens it as UTF-8.
     const blob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `ramirezdb-samples-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `ramirezdb-${spec.file}-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 
-    statusEl.textContent = rows.length === expected
-      ? `${expected} sample${expected === 1 ? '' : 's'} match. Downloaded all ${rows.length} rows.`
-      : `Downloaded ${rows.length} rows, but ${expected} matched when the list loaded. Someone may have changed the data meanwhile; reload and download again.`;
-    exportBtn.disabled = false;
+    const rowsText = `${out.lines.length} row${out.lines.length === 1 ? '' : 's'}`;
+    statusEl.textContent = out.samples !== expected
+      ? `Downloaded ${rowsText}, but ${expected} samples matched when the list loaded and ${out.samples} match now. Someone may have changed the data meanwhile; reload and download again.`
+      : kind === 'samples'
+        ? `${expected} sample${expected === 1 ? '' : 's'} match. Downloaded all ${rowsText}.`
+        : `Downloaded ${rowsText} for the ${expected} listed sample${expected === 1 ? '' : 's'}.`;
+    exportMenu.querySelectorAll('button').forEach((b) => { b.disabled = false; });
   }
 
   // Quote every text cell; neutralise cells Excel would run as a formula.
@@ -401,7 +502,20 @@ function main() {
     fillForm(state);
     load();
   });
-  exportBtn.addEventListener('click', exportCsv);
+  exportMenu.addEventListener('click', (event) => {
+    const kind = event.target.closest('[data-export]')?.dataset.export;
+    if (kind) exportCsv(kind);
+  });
+  // Close the menu on a click elsewhere or Escape.
+  document.addEventListener('click', (event) => {
+    if (exportMenu.open && !exportMenu.contains(event.target)) exportMenu.open = false;
+  });
+  exportMenu.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && exportMenu.open) {
+      exportMenu.open = false;
+      exportSummary.focus();
+    }
+  });
   copyBtn.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(location.href);

@@ -10,7 +10,7 @@
 #
 # Expected for anon and pending: every table read returns [] or 401/42501,
 # every write is refused, and the only rpc that answers with data is
-# public_stats. Anything else is a finding for docs/security-report.md.
+# public_stats. Anything else is a security problem.
 #
 # Writes use impossible keys (STSSN ZZPROBE…) so a wrongly allowed write is
 # easy to find and delete.

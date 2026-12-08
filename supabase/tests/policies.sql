@@ -13,7 +13,6 @@
 --
 -- To run a probe: uncomment ONE line and run its block. An error, or
 -- "0 rows affected", means denied (good). 1 or more rows affected is a finding.
--- Record every result in docs/security-report.md.
 
 -- ---------------------------------------------------------------- anonymous
 -- Expect 0 on every row.

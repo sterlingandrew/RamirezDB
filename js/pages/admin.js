@@ -51,22 +51,66 @@ if (profile) {
       const saveError = document.createElement('p');
       saveError.className = 'error';
       saveError.hidden = true;
-      save.addEventListener('click', async () => {
-        save.disabled = true;
+      // Lowering someone's access (admin → personnel, or anything → pending,
+      // which locks them out at once) asks first. Raising it doesn't.
+      const confirmBox = document.createElement('span');
+      confirmBox.className = 'confirm';
+      confirmBox.hidden = true;
+      const question = document.createElement('span');
+      question.className = 'confirm-q';
+      const yes = document.createElement('button');
+      yes.className = 'btn btn-danger';
+      yes.type = 'button';
+      const no = document.createElement('button');
+      no.className = 'btn btn-ghost';
+      no.type = 'button';
+      no.textContent = 'Cancel';
+      confirmBox.append(question, yes, no);
+
+      const saveRole = async () => {
+        save.disabled = yes.disabled = no.disabled = true;
         saveError.hidden = true;
         const { error: updateError } = await supabase
           .from('profiles')
           .update({ role: select.value })
           .eq('id', member.id);
+        confirmBox.hidden = true;
+        save.hidden = false;
+        yes.disabled = no.disabled = false;
         save.textContent = updateError ? 'Save role' : 'Saved';
         if (updateError) {
           // The role guard in 0006 explains itself, e.g. "The last admin cannot be demoted."
           saveError.textContent = updateError.message;
           saveError.hidden = false;
           save.disabled = false;
+          return;
         }
+        member.role = select.value;
+      };
+
+      save.addEventListener('click', () => {
+        const to = select.value;
+        if (to === member.role) return;
+        if (ROLES.indexOf(to) >= ROLES.indexOf(member.role)) { saveRole(); return; }
+        const who = member.full_name || member.email || 'this person';
+        question.textContent = to === 'pending'
+          ? `Remove ${who}'s access? They lose access to all data until approved again.`
+          : `Change ${who} from ${member.role} to ${to}?`;
+        yes.textContent = to === 'pending' ? 'Yes, remove access' : `Yes, make ${to}`;
+        save.hidden = true;
+        confirmBox.hidden = false;
+        no.focus();
       });
-      actions.append(save, saveError);
+      no.addEventListener('click', () => {
+        confirmBox.hidden = true;
+        save.hidden = false;
+        select.value = member.role;
+        save.focus();
+      });
+      yes.addEventListener('click', saveRole);
+      // A new choice after "Saved" can be saved again.
+      select.addEventListener('change', () => { save.textContent = 'Save role'; save.disabled = false; });
+      actions.append(save, confirmBox, saveError);
 
       tr.append(name, email, roleCell, actions);
       return tr;

@@ -10,7 +10,11 @@ import { species } from '../format.js';
 const fmt = (n) => Number(n).toLocaleString();
 const count = (c) => (c.suppressed ? '<5' : fmt(c.count));
 
-renderShell(await currentProfile());
+const profile = await currentProfile();
+renderShell(profile);
+// The request-access card is for guests only; anyone signed in already has an
+// account (or a request waiting).
+document.getElementById('guest-cta').hidden = Boolean(profile);
 
 const statusEl = document.getElementById('status');
 const { data, error } = await supabase.rpc('public_stats');

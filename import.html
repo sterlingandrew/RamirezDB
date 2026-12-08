@@ -19,13 +19,16 @@
   <section class="card">
     <p class="lede">
       Add many samples at once from a spreadsheet. Start from the
-      <a href="assets/import-template.csv" download>template</a>, or use your own
-      sheet if its headers are listed in
+      <a href="assets/import-template.xlsx" download>Excel template</a> (a tip on
+      every column, dropdowns for codes; also as <a href="assets/import-template.csv" download>CSV</a>),
+      or use your own sheet if its headers are listed in
       <a href="https://github.com/sterlingandrew/RamirezDB/blob/main/docs/import.md">the import guide</a>.
     </p>
     <ol class="hint">
       <li>In Excel: File → Save As → <strong>CSV UTF-8 (Comma delimited)</strong>. Plain "CSV" garbles accented letters.</li>
-      <li>Images: paste the Dropbox link to the consensus image in <strong>consensus.image</strong> and its folder link in <strong>image.folder</strong>. No link means no image.</li>
+      <li>Images: paste the Dropbox link to the consensus image in <strong>consensus.image</strong> and its folder link in <strong>image.folder</strong>. No link means no image. Several links go in one cell, separated by <strong>;</strong>.</li>
+      <li>Alternate IDs (VAQS…, DT23-…) go in <strong>other.id</strong>, separated by <strong>;</strong>. They're only ever added, never removed.</li>
+      <li>To edit samples in bulk: on Samples, <strong>Download CSV → Samples</strong>, change it, and import it here with <strong>Update existing samples</strong>.</li>
       <li>Choose the file below. Problems are listed and highlighted; nothing is saved.</li>
       <li>Run a <strong>dry run</strong>. The database checks every row and still saves nothing.</li>
       <li><strong>Import</strong>. All rows are saved, or none are. At most 1000 rows per file.</li>

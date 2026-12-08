@@ -26,3 +26,6 @@ dist/
 !assets/import-template.csv
 !assets/import-age-readings.csv
 !assets/import-extra-samples.csv
+
+# Python bytecode from scripts/
+__pycache__/

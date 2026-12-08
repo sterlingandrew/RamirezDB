@@ -104,7 +104,16 @@
 
   <div class="row list-bar">
     <p class="status" id="status" role="status">Loading…</p>
-    <button class="btn btn-secondary" id="export" type="button" hidden>Download CSV</button>
+    <details class="multi export-menu" id="export" hidden>
+      <summary class="btn btn-secondary" id="export-summary">Download CSV</summary>
+      <div class="multi-list" role="group" aria-label="Download as CSV">
+        <button class="btn btn-ghost" type="button" data-export="samples">Samples</button>
+        <button class="btn btn-ghost" type="button" data-export="readings">Age readings</button>
+        <button class="btn btn-ghost" type="button" data-export="extras">Extra samples</button>
+        <button class="btn btn-ghost" type="button" data-export="notes">Notes</button>
+        <p class="hint">Each file covers the samples listed here, in the format its Import page reads (notes aren't importable yet).</p>
+      </div>
+    </details>
     <button class="btn btn-ghost" id="copy-link" type="button" hidden>Copy link</button>
   </div>
 

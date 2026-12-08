@@ -26,7 +26,19 @@ export async function mountCaptcha(host) {
     return { token: () => undefined, reset() {} };
   }
   let current;
-  const turnstile = await load();
+  let turnstile;
+  try {
+    turnstile = await load();
+  } catch {
+    // Blocked or offline. Don't throw: the page must still attach its submit
+    // handler, or the browser would submit the form itself and put the email
+    // and password in the URL. With no token, every submit is refused below.
+    loading = undefined; // let a reload try again
+    host.textContent = 'The security check could not load. Check your connection, '
+      + 'or turn off any blocker for challenges.cloudflare.com, then reload the page.';
+    host.classList.add('error');
+    return { token: () => undefined, reset() {}, required: true };
+  }
   const id = turnstile.render(host, {
     sitekey: TURNSTILE_SITE_KEY,
     callback: (t) => { current = t; },
