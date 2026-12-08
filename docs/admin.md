@@ -124,10 +124,25 @@ or sign-in breaks.
 - **Email:** Supabase's built-in sender only reaches members of the Supabase
   project. For outside collaborators, set up custom SMTP under Emails → SMTP
   Settings.
-- **CAPTCHA (Cloudflare Turnstile):** the *site key* is in
-  `TURNSTILE_SITE_KEY` in `js/config.js`; the *secret key* is only in Supabase
-  → Attack Protection. If nobody can sign in and the forms mention the
-  security check, turning CAPTCHA off there restores sign-in immediately.
+- **CAPTCHA (Cloudflare Turnstile):** the widget is "RamirezDB" in Cloudflare →
+  Turnstile. Its *site key* is in `TURNSTILE_SITE_KEY` in `js/config.js`; its
+  *secret key* is only in Supabase → Attack Protection. If nobody can sign in
+  and the forms mention the security check, turning CAPTCHA off there
+  restores sign-in immediately.
+- **If one person's sign-in "won't send":** the forms refuse to send without
+  the security check, on purpose. An ad blocker, privacy extension, or school
+  or office network filter that blocks `challenges.cloudflare.com` causes this,
+  and the page says so where the check should be. Ask them to allow that
+  address, or try another browser or network.
+- **Moving Turnstile to a lab account:** in the lab's Cloudflare account, add a
+  widget for the site's hostname, mode Managed. Put the new site key in
+  `js/config.js`, push, and check the widget shows on the sign-in, Request
+  access and Forgot pages. **Only then** paste the new secret key into
+  Supabase → Attack Protection. Test sign-in, then delete the old widget.
+  In the other order, nobody can sign in.
+- **If the Turnstile secret key leaks:** rotate it in Cloudflare → Turnstile →
+  the widget, and paste the new one into Supabase straight away. The site key
+  doesn't change, so nothing needs deploying.
 
 ## Keys
 

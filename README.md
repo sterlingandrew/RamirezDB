@@ -71,13 +71,15 @@ The lab's data is not in this repo, because the repo is public.
 | `js/pages/*.js` | The code for each page |
 | `js/config.js` | Project URL and public keys |
 | `js/auth.js`, `js/shell.js` | Sign-in, roles, page guard, header and nav |
+| `js/captcha.js`, `js/form-guard.js` | The Turnstile check, and a guard that stops a form sending anything if the page's code didn't load |
 | `js/import-rules.js`, `js/child-import-rules.js` | CSV column names and cell checks |
 | `assets/styles.css` | The one stylesheet |
 | `assets/import-*.xlsx`, `assets/import-*.csv` | Import templates: Excel with tips and dropdowns, and headers-only CSV |
 | `scripts/make-import-templates.py` | Rebuilds the Excel templates |
 | `supabase/migrations/` | Schema, roles, policies, triggers |
 | `supabase/templates/` | Auth email templates, pasted into the dashboard |
-| `supabase/tests/` | Security checks |
+| `supabase/tests/` | Security checks: per role (SQL) and as an outsider (curl) |
+| `tests/blocked_captcha.py` | Checks the sign-in forms when the Turnstile check is blocked (needs Playwright) |
 
 `.nojekyll` must stay. Without it, GitHub Pages drops any path that starts with
 an underscore.

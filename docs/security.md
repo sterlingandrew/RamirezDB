@@ -55,9 +55,11 @@ IDs.
 - **As an outsider** (the public key only, `supabase/tests/api-probe.sh`): every
   read, write and function call on every table refused, storage refused, public
   statistics answered. Re-run and passed on 2026-12-07.
-- **CAPTCHA**: a sign-in or password reset sent to the API without a Turnstile
-  token is refused (2026-12-07). If the check can't load in the browser, the
-  forms refuse to submit and say why.
+- **CAPTCHA** (2026-12-07): sign-in, sign-up and password reset sent to the
+  API without a Turnstile token, or with a forged one, are refused. With a real
+  token they work. With `challenges.cloudflare.com` blocked, or the page's own
+  code failing to load, the forms send nothing, say why, and never put a
+  password in the address bar (`tests/blocked_captcha.py`).
 - **As each role** (`supabase/tests/policies.sql`): pending accounts see and
   change nothing; personnel can't delete or change roles; nobody can change
   their own role, remove the last admin, or edit the audit log. Imports are
@@ -76,9 +78,11 @@ Roughly in order of importance.
    Restore (see [admin.md](admin.md#the-site-is-down)). Backups are taken by
    hand. Data loss is possible if nobody does. The Pro plan fixes both.
 2. **The accounts that control everything are personal.** The website is
-   published from a personal GitHub account, and whoever owns the Supabase
-   project can read and change all data, bypassing every rule above. Both should
-   be moved to accounts the lab controls.
+   published from a personal GitHub account, the Turnstile check runs from a
+   personal Cloudflare account, and whoever owns the Supabase project can read
+   and change all data, bypassing every rule above. All three should be moved
+   to accounts the lab controls ([admin.md](admin.md#login-settings) covers
+   Turnstile).
 3. **There is one admin account.** If it's lost, the Supabase project owner can
    restore admin access from the SQL editor
    ([admin.md](admin.md#promote-someone-to-admin)). A second admin removes the
