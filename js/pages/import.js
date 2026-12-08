@@ -2,20 +2,20 @@ import Papa from 'https://esm.sh/papaparse@5.4.1';
 import { supabase } from '../supabase.js';
 import { requireRole } from '../auth.js';
 import { renderShell } from '../shell.js';
-import { checkRows, toPayload, labelOf, findHeaderRow } from '../import-rules.js';
+import { checkRows, toPayload, labelOf, findHeaderRow, splitList } from '../import-rules.js';
 import { probeLink, copyLinkToBucket } from '../images.js';
 
 // Personnel and admin. import_samples() is security invoker, so the insert
 // policies decide for real: a pending account is refused by the database even
 // if it reaches this page.
+// Rows shown in the preview. Rows with problems are always shown.
+const PREVIEW_CLEAN_ROWS = 50;
+
 const profile = await requireRole(['personnel', 'admin']);
 if (profile) {
   renderShell(profile);
   main();
 }
-
-// Rows shown in the preview. Rows with problems are always shown.
-const PREVIEW_CLEAN_ROWS = 50;
 
 function main() {
   const fileInput = document.getElementById('file');
@@ -58,7 +58,7 @@ function main() {
 
     const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
     if (head[0] === 0x50 && head[1] === 0x4b) {
-      return showFatal(['This is an Excel workbook, not a CSV. In Excel: File → Save As → "CSV UTF-8 (Comma delimited)".']);
+      return showFatal(['This is an Excel workbook, not a CSV. In Excel, open the sheet with your rows (the template's Data sheet), then File → Save As → "CSV UTF-8 (Comma delimited)" and choose that file.']);
     }
 
     const text = await file.text();
@@ -267,8 +267,13 @@ function main() {
         statusEl.textContent = `Checking ${linkRows.length} image link${linkRows.length === 1 ? '' : 's'}…`;
         const dead = [];
         await pool(linkRows, 4, async (r) => {
-          const problem = await probeLink(r.cells.raw_image.value);
-          if (problem) dead.push({ row: r.row, stssn: r.cells.stssn.value, column: 'raw_image', message: problem });
+          for (const link of splitList(r.cells.raw_image.value)) {
+            const problem = await probeLink(link);
+            if (problem) {
+              dead.push({ row: r.row, stssn: r.cells.stssn.value, column: 'raw_image', message: problem });
+              break;
+            }
+          }
         });
         if (dead.length) {
           fileInput.disabled = false;
@@ -313,7 +318,7 @@ function main() {
     if (dryRun) {
       dryRunPassed = true;
       render(checked, []);
-      showResult(`Dry run passed: ${data.added} would be added, ${data.updated} updated${imagesText(data.images, 'would be linked')}. Nothing has been saved yet.`);
+      showResult(`Dry run passed: ${data.added} would be added, ${data.updated} updated${imagesText(data.images, 'would be linked')}${altText(data.alt_ids, 'would be added')}. Nothing has been saved yet.`);
       return;
     }
 
@@ -322,7 +327,7 @@ function main() {
     dryBtn.disabled = true;
     commitBtn.disabled = true;
     checked = null;
-    const summary = `${data.added} added${data.updated ? `, ${data.updated} updated` : ''}${imagesText(data.images, 'linked')}, batch #${data.batch}. Write the batch number down: it identifies this import if it ever needs undoing.`;
+    const summary = `${data.added} added${data.updated ? `, ${data.updated} updated` : ''}${imagesText(data.images, 'linked')}${altText(data.alt_ids, 'added')}, batch #${data.batch}. Write the batch number down: it identifies this import if it ever needs undoing.`;
     showResult(summary);
 
     // Copy each image into the private bucket, at the path the import gave
@@ -391,6 +396,11 @@ function main() {
   // ", 12 images linked". Links already on their sample are skipped, not counted.
   function imagesText(n, verb) {
     return n ? `, ${n} image${n === 1 ? '' : 's'} ${verb}` : '';
+  }
+
+  // ", 3 alternate IDs added". IDs already on their sample are not counted.
+  function altText(n, verb) {
+    return n ? `, ${n} alternate ID${n === 1 ? '' : 's'} ${verb}` : '';
   }
 
   // Run `task` over `items`, at most `size` at a time.

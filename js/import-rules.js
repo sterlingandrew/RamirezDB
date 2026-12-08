@@ -30,7 +30,15 @@ export const COLUMNS = [
   // consensus_image, not sample. No link means the lab has no image.
   { key: 'raw_image',         label: 'consensus.image' },
   { key: 'image_folder',      label: 'image.folder' },
+  // Alternate IDs (stranding-network numbers), "; "-separated. They go to
+  // alt_id; an import only ever adds them.
+  { key: 'alt_ids',           label: 'other.id' },
 ];
+
+// Several values in one cell (alternate IDs, image links) are separated by
+// semicolons. Not spaces or commas: one alternate ID contains spaces.
+export const LIST_SEP = '; ';
+export const splitList = (v) => String(v ?? '').split(';').map((x) => x.trim()).filter(Boolean);
 
 // Header spellings accepted for each column, compared after normalising
 // (lowercase, letters and digits only), so "SCL (cm)", "scl_cm" and "SCL cm"
@@ -58,6 +66,8 @@ const ALIASES = {
   raw_image:         ['consensusimage', 'consensusimagelink', 'consensusimageurl', 'imagelink',
                       'imageurl', 'image', 'rawimage', 'dropboxlink', 'dropboximage'],
   image_folder:      ['imagefolder', 'imagefolderlink', 'dropboxfolder', 'folder', 'folderlink'],
+  alt_ids:           ['otherid', 'otherids', 'alternateid', 'alternateids', 'altid', 'altids',
+                      'networkid', 'networkids'],
 };
 
 export const normHeader = (h) => String(h ?? '').replace(/^﻿/, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -67,7 +77,6 @@ export const normHeader = (h) => String(h ?? '').replace(/^﻿/, '').toLowerCase
 // nobody assumes it was saved.
 export const NOT_IMPORTED = {
   boneid:              'lab bone number, no database column',
-  otherid:             'alternate IDs (alt_id table), not imported yet',
   strandyear:          'use strand.date (a full date) instead',
   strandmo:            'use strand.date (a full date) instead',
   boneends:            'sample locations: import this sheet again under Import → Extra samples',
@@ -84,6 +93,8 @@ export const NOT_IMPORTED = {
   initialentrydate:    'recorded automatically in the audit log',
   modifiedon:          'recorded automatically in the audit log',
   consensusimagefound: 'a yes/no flag; put the Dropbox link itself in consensus.image',
+  hasreading:          'worked out from the age readings; import those under Import → Age readings',
+  hasimage:            'worked out from consensus.image',
 };
 
 const HEADER_TO_KEY = new Map();
@@ -96,8 +107,8 @@ for (const { key, label } of COLUMNS) {
 }
 
 // Plausible ranges. Out of range is an error, because a value in the wrong
-// unit (mm for cm) is the usual cause. Ranges marked CONFIRM are guesses until
-// the lab confirms them (docs/import.md).
+// unit (mm for cm) is the usual cause. Ranges marked CONFIRM are estimates the
+// lab hasn't confirmed. Listed in docs/import.md; change both together.
 export const RANGES = {
   strand_scl:        { min: 2,  max: 250, integer: false },  // hatchling to big leatherback
   strand_ccl:        { min: 2,  max: 250, integer: false },
@@ -108,7 +119,7 @@ export const RANGES = {
   humerus_diameter:  { min: 0,  max: 200, integer: false },  // CONFIRM units
 };
 
-const MAX_LEN = { stssn: 25, collaborator: 255, raw_image: 2083, image_folder: 2083 };
+const MAX_LEN = { stssn: 25, collaborator: 255, raw_image: 2083, image_folder: 2083, alt_id: 45 };
 
 // Network IDs that turn up in the stssn.id column of the lab's sheets but are
 // alternate IDs in the database: VAQS / VASC / VDGIF / DMF + year + number,
@@ -311,6 +322,20 @@ function checkLink(key, raw) {
   return { value: url.toString(), fixed: 'Tidied to the raw=1 form, so the image shows on the sample page.' };
 }
 
+// A cell may hold several links, "; "-separated (a sample with several
+// images, as the export writes it). Each is checked; the first problem wins.
+function checkLinks(key, raw) {
+  const parts = splitList(raw);
+  if (parts.length <= 1) return checkLink(key, parts[0] ?? raw);
+  const results = parts.map((p) => checkLink(key, p));
+  const value = results.map((r) => r.value).join(LIST_SEP);
+  const bad = results.find((r) => r.error);
+  if (bad) return { value: raw, error: bad.error };
+  const warn = results.find((r) => r.warning);
+  const fixed = results.some((r) => r.fixed) ? results.find((r) => r.fixed).fixed : undefined;
+  return { value, ...(warn && { warning: warn.warning }), ...(fixed && { fixed }) };
+}
+
 // Two links to the same Dropbox file share everything before the "?".
 export const linkKey = (link) => (DROPBOX_FILE.test(link) ? link.split('?')[0].toLowerCase() : link);
 
@@ -372,7 +397,14 @@ export function checkCell(key, rawIn, today) {
     if (coast) return { value: coast[1], warning: `Saved as ${coast[1]}; the "(${coast[2]})" qualifier isn't stored.` };
     return /^[A-Z]{1,2}$/.test(v) ? { value: v } : { value: raw, error: 'Use the two-letter state code, e.g. FL.' };
   }
-  if (key === 'raw_image' || key === 'image_folder') return checkLink(key, raw);
+  if (key === 'raw_image' || key === 'image_folder') return checkLinks(key, raw);
+  if (key === 'alt_ids') {
+    const ids = [...new Set(splitList(raw))];
+    const long = ids.find((v) => v.length > MAX_LEN.alt_id);
+    if (long) return { value: raw, error: `"${long}" is longer than ${MAX_LEN.alt_id} characters.` };
+    const value = ids.join(LIST_SEP);
+    return value === raw ? { value } : { value, fixed: 'Tidied the list of alternate IDs.' };
+  }
   if (key in RANGES) {
     const r = parseNumber(raw, RANGES[key]);
     return r.error ? { value: raw, error: r.error } : { value: r.value };
@@ -443,14 +475,15 @@ export function checkRows(headers, records, today = new Date(), firstRow = 2, op
     // almost always a copy-paste slip, so every copy is an error.
     const byLink = new Map();
     for (const row of rows) {
-      const link = row.cells.raw_image?.value && linkKey(row.cells.raw_image.value);
-      if (!link || row.cells.raw_image.error) continue;
-      if (!byLink.has(link)) byLink.set(link, []);
-      byLink.get(link).push(row);
+      if (!row.cells.raw_image?.value || row.cells.raw_image.error) continue;
+      for (const link of new Set(splitList(row.cells.raw_image.value).map(linkKey))) {
+        if (!byLink.has(link)) byLink.set(link, []);
+        byLink.get(link).push(row);
+      }
     }
     for (const [, list] of byLink) {
       if (list.length < 2) continue;
-      const where = list.map((r) => r.row).join(', ');
+      const where = [...new Set(list.map((r) => r.row))].join(', ');
       for (const row of list) {
         row.cells.raw_image.error = `The same image link is on rows ${where}. Each turtle needs its own image.`;
         delete row.cells.raw_image.warning;

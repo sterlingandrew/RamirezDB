@@ -77,7 +77,7 @@ export function renderShell(profile) {
 }
 
 // Confirmed requests waiting on an admin. There's no email alert (that would
-// need an Edge Function, which ADR-001 rules out), so this badge is the alert.
+// need a server, and the site has none), so this badge is the alert.
 // Pass a count to skip the query when the caller already knows it.
 export async function refreshRequestBadge(count) {
   const badge = document.getElementById('nav-requests-badge');

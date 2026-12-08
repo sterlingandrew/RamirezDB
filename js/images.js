@@ -77,7 +77,9 @@ export function fileNameOf(link) {
 // Returns an error message or null.
 export async function probeLink(link) {
   try {
-    const res = await fetch(directUrl(link), { method: 'HEAD', referrerPolicy: 'no-referrer' });
+    const res = await fetch(directUrl(link), {
+      method: 'HEAD', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20_000),
+    });
     if (!res.ok) return `Dropbox answered ${res.status}: the link is dead or not shared.`;
     const size = Number(res.headers.get('content-length'));
     if (size > MAX_BYTES) return 'The file is over 50 MB.';
@@ -92,11 +94,15 @@ export async function probeLink(link) {
 export async function copyLinkToBucket(link, path) {
   let blob;
   try {
-    const res = await fetch(directUrl(link), { referrerPolicy: 'no-referrer' });
+    const res = await fetch(directUrl(link), {
+      referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(90_000),
+    });
     if (!res.ok) return `Dropbox answered ${res.status}: the link is dead or not shared.`;
     blob = await res.blob();
-  } catch {
-    return 'Could not download the file from the link.';
+  } catch (e) {
+    return e?.name === 'TimeoutError'
+      ? 'Dropbox took too long to send the file.'
+      : 'Could not download the file from the link.';
   }
   const type = TYPES.includes(blob.type) ? blob.type : guessType(link);
   if (!type) return 'The link is not a JPEG, PNG or WebP image.';

@@ -8,7 +8,7 @@ import {
 } from '../images.js';
 
 // The detail page. Every member reads everything here; personnel and admin add
-// and edit child rows; only admins delete. The buttons follow docs/roles.md,
+// and edit child rows; only admins delete. The buttons follow docs/security.md,
 // but they're convenience: the policies in 0003, 0006 and 0009 are what
 // actually refuse a write.
 
@@ -23,6 +23,7 @@ const canWrite = ['personnel', 'admin'].includes(profile?.role);
 const isAdmin = profile?.role === 'admin';
 
 let sample = null;  // the last load, children included
+let loadGen = 0;    // bumped per load; stale image/history renders drop out
 // Image state (see renderImages). Declared up here, before the top-level
 // `await load()` below runs: a let/const further down the file isn't
 // initialised yet when load() reaches it, and throws a ReferenceError.
@@ -154,8 +155,6 @@ async function load() {
   document.title = `${data.stssn} · RamirezDB`;
   renderCore(data);
   for (const spec of CHILDREN) renderChild(spec);
-  await renderImages();
-  if (isAdmin) await renderHistory();
 
   if (canWrite) {
     document.getElementById('edit-link').href =
@@ -164,6 +163,12 @@ async function load() {
     show('actions');
   }
   statusEl.hidden = true;
+
+  // Images (downloads, and Dropbox copies) and history fill in on their own,
+  // so a slow file never holds up the rest of the page.
+  const gen = ++loadGen;
+  renderImages(gen).catch((e) => console.error('Images failed to load:', e));
+  if (isAdmin) renderHistory(gen).catch((e) => console.error('History failed to load:', e));
 }
 
 function renderCore(d) {
@@ -376,36 +381,43 @@ function errorText(error, spec) {
 // URLs, which can't be shared. A row whose file isn't in the bucket yet
 // (legacy Dropbox rows, or an import whose copy failed) is copied in
 // automatically when personnel or an admin opens the page; there's no server
-// of ours to do it in the background (ADR-001). A failed copy shows a button.
+// of ours to do it in the background. A failed copy shows a button.
 
-async function renderImages() {
+async function renderImages(gen) {
   const rows = sample.consensus_image ?? [];
-  blobUrls.forEach((u) => URL.revokeObjectURL(u));
-  blobUrls = [];
+  const stale = () => gen !== loadGen;
+
+  // Show the section right away, with a placeholder per image.
+  const paint = (urls, states) => {
+    document.getElementById('thumbs').replaceChildren(...rows.map((r, i) =>
+      imageCard(r, urls[i], states[i])));
+  };
+  document.getElementById('images-empty').hidden = rows.length > 0;
+  document.querySelector('#images h2').replaceChildren(
+    'Consensus images ', el('span', { className: 'hint' }, `(${rows.length})`));
+  document.getElementById('upload').hidden = !canWrite;
+  document.getElementById('add-link').hidden = !canWrite;
+  paint(rows.map(() => null), rows.map((r) => (isLink(r.raw_image) ? null : 'loading')));
+  show('images');
 
   const urls = await Promise.all(rows.map((r) => (isLink(r.raw_image) ? null : objectUrl(r.raw_image))));
-  urls.forEach((u) => { if (u) blobUrls.push(u); });
+  if (stale()) { urls.forEach((u) => u && URL.revokeObjectURL(u)); return; }
+  blobUrls.forEach((u) => URL.revokeObjectURL(u));
+  blobUrls = urls.filter(Boolean);
 
   // Copy in whatever isn't stored yet, once per page load.
   const toCopy = canWrite
     ? rows.filter((r, i) => !urls[i] && !copyTried.has(r.image_id) && (r.source_link || isLink(r.raw_image)))
     : [];
   toCopy.forEach((r) => copyTried.add(r.image_id));
-
-  document.getElementById('thumbs').replaceChildren(...rows.map((r, i) =>
-    imageCard(r, urls[i], toCopy.includes(r) ? 'copying' : null)));
-  document.getElementById('images-empty').hidden = rows.length > 0;
-  document.querySelector('#images h2').replaceChildren(
-    'Consensus images ', el('span', { className: 'hint' }, `(${rows.length})`));
-  document.getElementById('upload').hidden = !canWrite;
-  document.getElementById('add-link').hidden = !canWrite;
-  show('images');
+  paint(urls, rows.map((r) => (toCopy.includes(r) ? 'copying' : null)));
 
   if (toCopy.length) {
     const failed = await copyRowsIntoBucket(toCopy.map((r) => ({ ...r, of_stssn: sample.stssn })));
     failed.forEach(({ row, problem }) => copyProblems.set(row.image_id, problem));
+    if (stale()) return;
     if (failed.length < toCopy.length) await reload('Copied into secure storage.');
-    else await renderImages();
+    else paint(urls, rows.map(() => null));
   }
 }
 
@@ -420,12 +432,13 @@ function imageCard(row, url, state) {
       el('img', { src: url, alt: `Consensus image ${name}` })));
   } else {
     const box = el('div', { className: 'thumb-missing' },
-      state === 'copying' ? 'Copying into secure storage…'
+      state === 'loading' ? 'Loading image…'
+        : state === 'copying' ? 'Copying into secure storage…'
         : legacy ? 'Not in secure storage yet.' : 'The file is missing from secure storage.');
     if (copyProblems.has(row.image_id)) {
       box.append(el('span', { className: 'error', role: 'alert' }, copyProblems.get(row.image_id)));
     }
-    if (canWrite && state !== 'copying' && (row.source_link || legacy)) {
+    if (canWrite && !state && (row.source_link || legacy)) {
       const copy = button('Try again', 'btn-secondary');
       const err = el('span', { className: 'error', role: 'alert' });
       copy.addEventListener('click', async () => {
@@ -553,14 +566,14 @@ function wireAddLink() {
 }
 
 // ---------------------------------------------------------------- history
-async function renderHistory() {
+async function renderHistory(gen) {
   const { data, error } = await supabase
     .from('audit_log')
     .select('log_id, modified_at, operation, profiles ( full_name )')
     .eq('related_stssn', sample.stssn)
     .order('modified_at', { ascending: false })
     .limit(50);
-  if (error) return;
+  if (error || gen !== loadGen) return;
 
   const body = document.querySelector('#history tbody');
   body.replaceChildren(...data.map((r) => el('tr', {},

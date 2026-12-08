@@ -14,7 +14,7 @@ const TEXT = {
     intro: 'Add age readings for samples already in the database, one reading per row. '
       + 'Each row names the sample by STSSN and the reader by email or full name.',
     steps: [
-      'Start from the <a href="assets/import-age-readings.csv" download>template</a>: stssn.id, reader, rings, annulus, note.',
+      'Start from the <a href="assets/import-age-readings.xlsx" download>Excel template</a> (also as <a href="assets/import-age-readings.csv" download>CSV</a>): stssn.id, reader, rings, annulus, note.',
       '<strong>reader</strong>: the reader\'s email or full name, as on their account. Leave it blank for your own readings. Each reader needs an account.',
       '<strong>note</strong> is optional; it is saved as a note on the sample and linked to the reading.',
       'Save as <strong>CSV UTF-8</strong>, choose the file, run a dry run, then import. All rows are saved, or none are.',
@@ -23,7 +23,7 @@ const TEXT = {
   extras: {
     intro: 'Record where extra samples (bone sections, tissue) are stored, for samples already in the database.',
     steps: [
-      'Either one row per extra sample, from the <a href="assets/import-extra-samples.csv" download>template</a>: stssn.id, sample.type, location, side, processed (y/n).',
+      'Either one row per extra sample, from the <a href="assets/import-extra-samples.xlsx" download>Excel template</a> (also as <a href="assets/import-extra-samples.csv" download>CSV</a>): stssn.id, sample.type, location, side, processed (y/n).',
       'Or the lab\'s inventory layout (as in LK_Inventory): stssn.id plus columns such as <strong>bone ends, skeleto section, SIA section, muscle, epidermis, barnacle</strong>. Each filled cell is one extra sample, stored at the location in the cell. Other columns are ignored and listed.',
       'An extra sample already recorded for that STSSN (same type, location and side) is an error, so importing the same sheet twice adds nothing.',
       'Save as <strong>CSV UTF-8</strong>, choose the file, run a dry run, then import. All rows are saved, or none are.',
@@ -78,7 +78,7 @@ function main() {
     fileName = file.name;
     const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
     if (head[0] === 0x50 && head[1] === 0x4b) {
-      return showFatal(['This is an Excel workbook, not a CSV. In Excel: File → Save As → "CSV UTF-8 (Comma delimited)".']);
+      return showFatal(['This is an Excel workbook, not a CSV. In Excel, open the sheet with your rows (the template's Data sheet), then File → Save As → "CSV UTF-8 (Comma delimited)" and choose that file.']);
     }
     const text = await file.text();
     if (text.includes('�')) {

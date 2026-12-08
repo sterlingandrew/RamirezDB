@@ -4,13 +4,14 @@
   Paste everything below this comment into the Body (source) box.
   {{ .Data.full_name }} is the name they typed on request-access.html.
 -->
-<h2>Your request has been sent to the Ramirez Lab.</h2>
+<h2>One more step: confirm your email</h2>
 
 <p>Hello {{ .Data.full_name }},</p>
 
 <p>
   Thanks for asking for access to the Ramirez Lab sea turtle sample archive.
-  Please confirm this is your email address so we can pass your request on:
+  Please confirm this is your email address. Your request reaches the lab
+  only after you click:
 </p>
 
 <p><a href="{{ .ConfirmationURL }}">Confirm my email address</a></p>

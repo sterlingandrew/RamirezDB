@@ -19,6 +19,8 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* `hidden` must win over any class that sets display (e.g. .btn's inline-flex). */
+[hidden] { display: none !important; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font: 15px/1.55 var(--font-body);
@@ -176,6 +178,9 @@ details summary { cursor: pointer; font-weight: 600; }
   padding: var(--space-3); background: var(--surface); border: 1px solid var(--line);
   border-radius: var(--radius); box-shadow: 0 4px 16px color-mix(in oklch, var(--ink) 12%, transparent); }
 .list-bar { flex-wrap: wrap; margin: 0 0 var(--space-3); }
+.export-menu .multi-list { left: auto; right: auto; min-width: 16em; }
+.export-menu .multi-list .btn { justify-content: flex-start; text-align: left; }
+.export-menu .multi-list .hint { margin: var(--space-1) 0 0; font-size: 13px; }
 .list-bar .status { margin: 0 auto 0 0; }
 .table th .sort { all: unset; cursor: pointer; display: inline-flex; gap: var(--space-1);
   align-items: center; }
