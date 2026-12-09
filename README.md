@@ -2,7 +2,7 @@
 
 The Ramirez Lab's sea turtle sample database.
 
-**Site:** https://sterlingandrew.github.io/RamirezDB/
+**Site:** https://ramirezlabuncw.github.io/RamirezDB/
 
 Anyone can see the public statistics page. Lab members request an account on the
 site, and an admin approves it. Once approved, members can search, add, edit and
